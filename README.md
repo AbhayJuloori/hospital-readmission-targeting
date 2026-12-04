@@ -31,13 +31,15 @@ Uplift modeling reframes the question: among all patients, who will *respond* to
 
 | Metric | Value |
 |--------|-------|
-| Risk AUC | 0.689 |
+| Risk AUC (held-out patients) | 0.679 |
 | Risk Brier score | 0.084 (well-calibrated) |
-| Precision@10% | 0.276 |
+| Precision@10% | 0.254 |
 | Uplift Qini coefficient (held-out patients) | 0.008 (95% CI 0.004–0.011) |
-| Cox PH c-index | 0.662 |
+| Cox PH c-index (held-out patients) | 0.658 |
 
-Training data: **73,136 encounters** from the UCI Diabetes 130-US Hospitals dataset (1999–2008), filtered to routine and home-health discharges.
+Training data: **73,136 encounters** from the UCI Diabetes 130-US Hospitals dataset (1999–2008), filtered to routine and home-health discharges. Risk and Cox metrics come from `python -m src.train_risk` and `python -m src.survival_model`: 80/20 split by patient (seed 42), 14,580 test encounters, no patient on both sides (`api/models/risk_metrics.json`).
+
+*Correction (2026-12):* the earlier risk numbers (AUC 0.689, Precision@10% 0.276) came from an encounter-level split where 34% of test encounters belonged to patients also in train, and the Cox c-index of 0.662 was scored on its own training rows. The numbers above replace them.
 
 ---
 
@@ -102,6 +104,7 @@ Open [http://localhost:3000](http://localhost:3000). The frontend auto-connects 
 src/
   preprocessing.py    # Feature engineering (584 features, patient history)
   risk_model.py       # XGBoost risk model training + evaluation
+  train_risk.py       # Train risk model on a patient split, write api/models artifacts
   uplift_model.py     # T-learner uplift model + Qini curve
   train_uplift.py     # Train T-learner, held-out Qini, write api/models artifacts
   survival_model.py   # Cox PH time-to-readmission model
