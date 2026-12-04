@@ -7,6 +7,7 @@ from typing import Any
 import pandas as pd
 from lifelines import CoxPHFitter
 from lifelines.utils import concordance_index
+from sklearn.model_selection import GroupShuffleSplit
 
 from src.preprocessing import FEATURE_COLS, clean, engineer_features, load_raw
 
@@ -64,14 +65,20 @@ def evaluate_survival(model: Any, X: pd.DataFrame, durations: pd.Series, events:
     )
 
 
-def main() -> None:
-    """Train and save the Cox survival model."""
+def main(seed: int = 42) -> None:
+    """Train the Cox model on 80% of patients, score the held-out 20%, and save it."""
     df = engineer_features(clean(load_raw()))
     durations, events = prepare_survival_data(df)
     X = df[FEATURE_COLS].copy()
 
-    model = train_cox(X, durations, events)
-    cindex = evaluate_survival(model, X, durations, events)
+    # Group by patient so no patient's encounters are on both sides of the split.
+    train_idx, test_idx = next(
+        GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=seed).split(X, groups=df["patient_nbr"])
+    )
+    tr, te = X.index[train_idx], X.index[test_idx]
+
+    model = train_cox(X.loc[tr], durations.loc[tr], events.loc[tr])
+    cindex = evaluate_survival(model, X.loc[te], durations.loc[te], events.loc[te])
 
     MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
     with MODEL_PATH.open("wb") as file:
