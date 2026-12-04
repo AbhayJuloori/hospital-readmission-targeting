@@ -1,0 +1,16 @@
+{
+  "n_trimmed": 58073,
+  "n_train": 40626,
+  "n_test": 17447,
+  "test_treated": 3711,
+  "auuc": -0.00876631407174786,
+  "qini_coefficient": 0.007697611197568269,
+  "qini_coefficient_ci95": [
+    0.0035930616230282673,
+    0.011426113905557835
+  ],
+  "prevented_per_treated_if_all_targeted": -0.03292785053863226,
+  "mean_uplift_all": -0.014408884570002556,
+  "share_auto_enroll": 0.012002135243572744,
+  "share_review": 0.07282213765433161
+}

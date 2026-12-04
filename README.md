@@ -34,7 +34,7 @@ Uplift modeling reframes the question: among all patients, who will *respond* to
 | Risk AUC | 0.689 |
 | Risk Brier score | 0.084 (well-calibrated) |
 | Precision@10% | 0.276 |
-| AUUC (uplift) | 0.081 |
+| Uplift Qini coefficient (held-out patients) | 0.008 (95% CI 0.004–0.011) |
 | Cox PH c-index | 0.662 |
 
 Training data: **73,136 encounters** from the UCI Diabetes 130-US Hospitals dataset (1999–2008), filtered to routine and home-health discharges.
@@ -47,18 +47,22 @@ Training data: **73,136 encounters** from the UCI Diabetes 130-US Hospitals data
 XGBoost with 584 features: numeric vitals, one-hot diagnosis codes (ICD-9 chapters + 3-digit prefixes), medication changes, payer/specialty, and **patient history features** (prior 30-day readmissions, cumulative inpatient history, encounter gaps). Trained with logloss objective; no `scale_pos_weight` to preserve calibration.
 
 ### 2. Uplift Model (T-Learner)
-Treatment = home-health discharge (disposition code 6). Propensity trimming [0.05, 0.95] using XGBoost propensity model on pre-treatment covariates (discharge column excluded to avoid perfect separation). Separate XGBoost models for treated and control groups. Uplift = P(readmit | treated) − P(readmit | control).
+Treatment = home-health discharge (disposition code 6). Propensity trimming [0.05, 0.95] using XGBoost propensity model on pre-treatment covariates (discharge column excluded to avoid perfect separation). Separate XGBoost models for treated and control groups, trained without class reweighting (uplift is a difference of probabilities, so both must stay calibrated) and without the discharge-disposition columns that define treatment. **Uplift = P(readmit | control) − P(readmit | treated)**: positive means home health is expected to prevent a readmission.
+
+Evaluation (`python -m src.train_uplift`, results in `api/models/uplift_metrics.json`): 58,073 encounters after trimming, split 70/30 by patient so no patient is in both sets. On the 17,447 held-out encounters, ranking by uplift beats random targeting: Qini coefficient 0.008, 95% bootstrap CI 0.004–0.011 (200 patient-level resamples). Targeting everyone does not help: observed home-health patients readmit more than comparable routine discharges (−0.033 readmissions prevented per treated patient), which most likely reflects that clinicians send sicker patients to home health. Read uplift as an observational ranking signal, not a causal effect.
+
+*Correction (2026-12):* earlier versions computed uplift as treated minus control risk, so the ranking put the patients home health helps least first, and the Qini curve mixed two normalizations. The published AUUC of 0.081 came from that code, on the same rows the models trained on. Both are fixed; the numbers above replace it.
 
 ### 3. Decision Layer
 Three tiers:
-- **AUTO-ENROLL**: uplift > 15%, schedule home visit before discharge
-- **REVIEW**: uplift 5–15%, care-manager screens for social barriers
+- **AUTO-ENROLL**: uplift > 15%, schedule home visit before discharge (1.2% of trimmed encounters)
+- **REVIEW**: uplift 5–15%, care-manager screens for social barriers (7.3%)
 - **STANDARD**: uplift < 5%, standard protocol
 
 Budget optimization: rank by uplift descending, fill budget greedily.
 
 ### 4. Fairness Audit
-Enrollment rates and median uplift computed for all 73,136 encounters by race. Hispanic patients show the highest mean uplift (+0.9%); the model does not systematically deprioritize minority groups. Maximum enrollment rate gap across groups: ~7 percentage points (below the 15-point flag threshold).
+AUTO-ENROLL rates and uplift computed for all 73,136 encounters by race (`python -m src.fairness`). Enrollment rates range from 0.6% (Hispanic) to 1.8% (Other), 1.2% for African American and 1.0% for Caucasian patients; the largest gap is about 1.6 percentage points including the Unknown group (0.2%), below the 15-point flag threshold. Mean uplift is negative in every group, consistent with the confounding noted above.
 
 ---
 
@@ -99,6 +103,7 @@ src/
   preprocessing.py    # Feature engineering (584 features, patient history)
   risk_model.py       # XGBoost risk model training + evaluation
   uplift_model.py     # T-learner uplift model + Qini curve
+  train_uplift.py     # Train T-learner, held-out Qini, write api/models artifacts
   survival_model.py   # Cox PH time-to-readmission model
   decision_layer.py   # Tier assignment + budget optimization
   fairness.py         # Enrollment parity + uplift audit by race

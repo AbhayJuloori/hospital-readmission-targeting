@@ -102,6 +102,7 @@ except TypeError:
         fairness_summary: dict[str, Any]
 
 from src.decision_layer import assign_tier, budget_sweep
+from src.uplift_model import predict_uplift_t_learner
 from src.preprocessing import (
     FEATURE_COLS,
     MEDICATION_COLS,
@@ -257,10 +258,7 @@ def predict(patient: PatientFeatures) -> PredictionResponse:
     X = patient_to_features(patient)
     risk_score = _positive_class_score(MODELS["risk_model"], X)
     model_treated, model_control = MODELS["t_learner"]
-    uplift_score = _positive_class_score(model_treated, X) - _positive_class_score(
-        model_control,
-        X,
-    )
+    uplift_score = float(predict_uplift_t_learner(model_treated, model_control, X)[0])
 
     return PredictionResponse(
         risk_score=risk_score,
