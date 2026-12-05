@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 from sklearn.model_selection import GroupShuffleSplit
 
+from src.payer_report import payer_tables
 from src.preprocessing import clean, engineer_features, get_model_arrays, load_raw
 from src.uplift_model import (
     compute_auuc,
@@ -80,6 +81,15 @@ def main(seed: int = 42) -> dict:
     with (MODEL_DIR / "qini_data.pkl").open("wb") as f:
         pickle.dump({"fractions": fractions, "qini": qini, "auuc": result["auuc"]}, f)
     (MODEL_DIR / "uplift_metrics.json").write_text(json.dumps(result, indent=2))
+
+    # Tiers and observed outcomes by payer on held-out patients only
+    scored = pd.DataFrame({
+        "payer_code": df.loc[te, "payer_code"].fillna("Missing").replace("?", "Missing").astype(str).to_numpy(),
+        "uplift": test_uplift, "treated": t_t.loc[te].astype(int).to_numpy(),
+        "readmitted": y_t.loc[te].astype(int).to_numpy()})
+    for name, table in payer_tables(scored).items():
+        table.to_csv(MODEL_DIR / f"{name}.csv", index=False)
+        print(f"\n{name}\n{table.round(4).to_string(index=False)}")
     print(json.dumps(result, indent=2))
     return result
 
