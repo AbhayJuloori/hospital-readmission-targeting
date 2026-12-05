@@ -34,7 +34,7 @@ Uplift modeling reframes the question: among all patients, who will *respond* to
 | Risk AUC (held-out patients) | 0.679 |
 | Risk Brier score | 0.084 (well-calibrated) |
 | Precision@10% | 0.254 |
-| Uplift Qini coefficient (held-out patients) | 0.008 (95% CI 0.004–0.011) |
+| Uplift Qini coefficient (held-out patients) | 0.001–0.007 across 6 patient splits; 95% CI excludes 0 in 5 of 6 |
 | Cox PH c-index (held-out patients) | 0.658 |
 
 Training data: **73,136 encounters** from the UCI Diabetes 130-US Hospitals dataset (1999–2008), filtered to routine and home-health discharges. Risk and Cox metrics come from `python -m src.train_risk` and `python -m src.survival_model`: 80/20 split by patient (seed 42), 14,580 test encounters, no patient on both sides (`api/models/risk_metrics.json`).
@@ -51,20 +51,39 @@ XGBoost with 584 features: numeric vitals, one-hot diagnosis codes (ICD-9 chapte
 ### 2. Uplift Model (T-Learner)
 Treatment = home-health discharge (disposition code 6). Propensity trimming [0.05, 0.95] using XGBoost propensity model on pre-treatment covariates (discharge column excluded to avoid perfect separation). Separate XGBoost models for treated and control groups, trained without class reweighting (uplift is a difference of probabilities, so both must stay calibrated) and without the discharge-disposition columns that define treatment. **Uplift = P(readmit | control) − P(readmit | treated)**: positive means home health is expected to prevent a readmission.
 
-Evaluation (`python -m src.train_uplift`, results in `api/models/uplift_metrics.json`): 58,073 encounters after trimming, split 70/30 by patient so no patient is in both sets. On the 17,447 held-out encounters, ranking by uplift beats random targeting: Qini coefficient 0.008, 95% bootstrap CI 0.004–0.011 (200 patient-level resamples). Targeting everyone does not help: observed home-health patients readmit more than comparable routine discharges (−0.033 readmissions prevented per treated patient), which most likely reflects that clinicians send sicker patients to home health. Read uplift as an observational ranking signal, not a causal effect.
+Evaluation (`python -m src.train_uplift`, results in `api/models/uplift_metrics.json`): 57,927 encounters after trimming, split 70/30 by patient so no patient is in both sets. On the 17,278 held-out encounters of the default split, the Qini coefficient is 0.0014, 95% bootstrap CI −0.003 to 0.005 (200 patient-level resamples). That split is the weakest of six: `python -m src.uplift_seeds` (`api/models/uplift_seed_sensitivity.json`) gives 0.0014 to 0.0075 across patient-split seeds 0–4 and 42, with the CI above zero in 5 of 6. The ranking signal is small and depends on the split; the earlier single figure (0.008, CI 0.004–0.011) came from another library environment and is not reproduced with xgboost 3.2 and scikit-learn 1.9. Targeting everyone does not help: observed home-health patients readmit more than comparable routine discharges (−0.033 readmissions prevented per treated patient), which most likely reflects that clinicians send sicker patients to home health. Read uplift as an observational ranking signal, not a causal effect.
 
 *Correction (2026-12):* earlier versions computed uplift as treated minus control risk, so the ranking put the patients home health helps least first, and the Qini curve mixed two normalizations. The published AUUC of 0.081 came from that code, on the same rows the models trained on. Both are fixed; the numbers above replace it.
 
 ### 3. Decision Layer
 Three tiers:
-- **AUTO-ENROLL**: uplift > 15%, schedule home visit before discharge (1.2% of trimmed encounters)
-- **REVIEW**: uplift 5–15%, care-manager screens for social barriers (7.3%)
+- **AUTO-ENROLL**: uplift > 15%, schedule home visit before discharge (1.3% of trimmed encounters)
+- **REVIEW**: uplift 5–15%, care-manager screens for social barriers (7.9%)
 - **STANDARD**: uplift < 5%, standard protocol
 
 Budget optimization: rank by uplift descending, fill budget greedily.
 
+
+### Tiers by payer
+
+`src/payer_report.py` builds two SQL summary tables (SQLite, over the held-out encounters of the
+default split) that `src.train_uplift` writes to `api/models/tiers_by_payer.csv` and
+`api/models/targeting_by_payer_tier.csv`. MC is Medicare and MD is Medicaid in the UCI data
+dictionary; other codes are grouped as Other, and a missing code is its own row.
+
+| payer | held-out encounters | auto-enroll | review | home health | readmit, home health | readmit, home |
+|---|---|---|---|---|---|---|
+| Missing | 6,584 | 0.9% | 7.9% | 21.1% | 12.2% | 9.6% |
+| Medicare | 5,603 | 0.8% | 7.8% | 26.8% | 15.0% | 10.7% |
+| Other | 4,506 | 1.2% | 7.4% | 18.3% | 10.8% | 8.4% |
+| Medicaid | 585 | 1.9% | 7.2% | 16.2% | 11.6% | 11.4% |
+
+Medicaid has the highest auto-enroll share, but it is 11 of 585 encounters, too few to compare
+payers. Readmission rates are observed, not causal: home-health patients readmit more in every
+payer group, the same confounding noted above.
+
 ### 4. Fairness Audit
-AUTO-ENROLL rates and uplift computed for all 73,136 encounters by race (`python -m src.fairness`). Enrollment rates range from 0.6% (Hispanic) to 1.8% (Other), 1.2% for African American and 1.0% for Caucasian patients; the largest gap is about 1.6 percentage points including the Unknown group (0.2%), below the 15-point flag threshold. Mean uplift is negative in every group, consistent with the confounding noted above.
+AUTO-ENROLL rates and uplift computed for all 73,136 encounters by race (`python -m src.fairness`). Enrollment rates range from 0.7% (Hispanic) to 1.8% (Other), 1.3% for African American and 1.1% for Caucasian patients; the largest gap is about 1.4 percentage points including the Unknown group (0.4%), below the 15-point flag threshold. Mean uplift is negative in every group, consistent with the confounding noted above.
 
 ---
 
