@@ -1,0 +1,48 @@
+version: 2
+
+models:
+  - name: mart_readmission_cohort
+    description: >
+      Modelling cohort (discharged home or home with home health, deaths and hospice removed)
+      with target readmit_30d, treatment home_health and prior-only patient history features.
+    columns:
+      - name: encounter_id
+        tests: [unique, not_null]
+      - name: patient_nbr
+        tests: [not_null]
+      - name: discharge_disposition_id
+        tests:
+          - accepted_values:
+              arguments:
+                values: [1, 6]
+                quote: false
+      - name: discharge_disposition
+        tests: [not_null]
+      - name: race
+        tests: [not_null]
+      - name: readmit_30d
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+                quote: false
+      - name: home_health
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+                quote: false
+      - name: patient_prior_encounters
+        tests: [not_null]
+
+  - name: mart_cohort_rules
+    columns:
+      - name: step
+        tests: [unique, not_null]
+
+  - name: mart_treatment_balance
+    columns:
+      - name: home_health
+        tests: [unique, not_null]

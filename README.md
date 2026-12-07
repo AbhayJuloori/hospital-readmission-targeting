@@ -85,6 +85,27 @@ payer group, the same confounding noted above.
 ### 4. Fairness Audit
 AUTO-ENROLL rates and uplift computed for all 73,136 encounters by race (`python -m src.fairness`). Enrollment rates range from 0.7% (Hispanic) to 1.8% (Other), 1.3% for African American and 1.1% for Caucasian patients; the largest gap is about 1.4 percentage points including the Unknown group (0.4%), below the 15-point flag threshold. Mean uplift is negative in every group, consistent with the confounding noted above.
 
+### 5. Warehouse cohort (dbt on DuckDB and Snowflake)
+The cohort rules also live in a dbt project (`dbt/`) that runs unchanged on a local DuckDB file and on Snowflake. `scripts/warehouse.py load` stages `diabetic_data.csv` verbatim as text, so every cleaning rule is a tested SQL model:
+
+- `stg_encounters` types each column and turns the file's `?` and `None` markers into nulls.
+- `mart_readmission_cohort` dedupes by `encounter_id`, removes deaths and hospice, keeps discharges home or with home health, and adds the target, the treatment flag and prior-only patient history features. The history features use window functions over each patient's earlier encounters.
+- `mart_cohort_rules` records the funnel: 101,766 raw rows, 0 duplicate encounters, 2,423 deaths and hospice removed, 26,207 other discharges removed, 73,136 in the cohort.
+- `mart_treatment_balance` gives the unadjusted contrast: 30-day readmission is 12.7% after home health vs 9.3% after routine discharge. Home-health patients also stayed longer (5.4 vs 3.7 days), which is the confounding the uplift model has to handle.
+
+39 dbt tests check required fields, unique encounters, accepted codes and seed relationships for the ID mappings. A singular test checks that a patient's first encounter carries no history. `scripts/warehouse.py parity` then matches the dbt cohort to `src/preprocessing` row for row. It compares 73,136 encounters on 31 columns, including every history feature, and finds 0 differences on both DuckDB and Snowflake.
+
+The Snowflake run (dbt 1.12, 46 nodes in 8.4 s) is recorded in `docs/warehouse/snowflake/`: the run summary with parity, the funnel and balance marts as pulled from Snowflake, and the IDs of the 59 queries that build issued. The record stays valid after the trial account closes.
+
+![Cohort funnel table in Snowsight](docs/warehouse/snowflake/snowsight_cohort_rules.jpg)
+
+```bash
+pip install dbt-duckdb duckdb            # add dbt-snowflake "snowflake-connector-python[pandas]" for Snowflake
+python scripts/warehouse.py load --target duckdb
+(cd dbt && dbt build --profiles-dir .)
+python scripts/warehouse.py parity --target duckdb
+```
+
 ---
 
 ## Stack
@@ -93,6 +114,7 @@ AUTO-ENROLL rates and uplift computed for all 73,136 encounters by race (`python
 Backend          FastAPI + XGBoost + lifelines + scikit-learn
 Frontend         Next.js 14 (App Router) + Tailwind CSS + Framer Motion + Recharts
 Data             UCI Diabetes 130-US Hospitals (Clore et al., 2014)
+Warehouse        dbt (DuckDB locally, Snowflake) for the cohort, with parity against pandas
 Deploy           Vercel (frontend) + Render (API)
 ```
 

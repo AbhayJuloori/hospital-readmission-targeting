@@ -15,3 +15,7 @@ frontend/.env.local
 frontend/node_modules/
 frontend/.next/
 skills/
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+dbt/.user.yml

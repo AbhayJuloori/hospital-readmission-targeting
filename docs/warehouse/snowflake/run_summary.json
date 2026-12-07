@@ -1,0 +1,52 @@
+{
+  "captured_at": "2026-12-07T23:29:19+00:00",
+  "snowflake_version": "10.43.102",
+  "snowflake_region": "AWS_US_EAST_2",
+  "raw_table": "CARETARGET.RAW.DIABETIC_ENCOUNTERS",
+  "raw_rows": 101766,
+  "cohort_table": "CARETARGET.ANALYTICS.MART_READMISSION_COHORT",
+  "cohort_rows": 73136,
+  "dbt_run": {
+    "invocation_id": "fdfe57bb-2327-419b-bea6-6d49c785b113",
+    "dbt_version": "1.12.8",
+    "generated_at": "2026-12-07T23:28:47.979537Z",
+    "elapsed_seconds": 8.4,
+    "nodes": 46,
+    "statuses": {
+      "success": 7,
+      "pass": 39
+    }
+  },
+  "dbt_queries_logged": 59,
+  "parity_with_pandas": {
+    "dbt_rows": 73136,
+    "pandas_rows": 73136,
+    "missing_in_dbt": 0,
+    "extra_in_dbt": 0,
+    "text_mismatches": {},
+    "numeric_max_abs_error": {
+      "patient_nbr": 0.0,
+      "discharge_disposition_id": 0.0,
+      "time_in_hospital": 0.0,
+      "num_medications": 0.0,
+      "number_inpatient": 0.0,
+      "readmit_30d": 0.0,
+      "home_health": 0.0,
+      "patient_prior_encounters": 0.0,
+      "patient_is_repeat": 0.0,
+      "patient_prior_30d_readmissions": 0.0,
+      "patient_prior_any_readmissions": 0.0,
+      "patient_last_30d_readmission": 0.0,
+      "patient_prior_home_health": 0.0,
+      "patient_last_home_health": 0.0,
+      "patient_prior_inpatient_sum": 0.0,
+      "patient_last_inpatient": 0.0,
+      "patient_prior_emergency_sum": 0.0,
+      "patient_prior_time_sum": 0.0,
+      "patient_prior_30d_rate": 0.0,
+      "patient_encounter_gap_log": 0.0
+    },
+    "columns_compared": 31,
+    "equal": true
+  }
+}

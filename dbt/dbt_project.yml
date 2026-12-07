@@ -1,0 +1,25 @@
+name: caretarget
+version: "1.0.0"
+config-version: 2
+profile: caretarget
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: target
+clean-targets: ["target"]
+# lets scripts/warehouse.py pick out one build's queries from Snowflake query history
+query-comment: "caretarget dbt invocation {{ invocation_id }}"
+
+seeds:
+  caretarget:
+    +column_types:
+      description: varchar(200)
+
+models:
+  caretarget:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table
