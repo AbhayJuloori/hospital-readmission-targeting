@@ -313,7 +313,7 @@ def fairness() -> dict[str, list[Any]]:
             float(enrollment_by_race[race]["enrollment_rate"]) for race in races
         ],
         "median_uplifts": [
-            float(uplift_by_race[race].get("mean_uplift", uplift_by_race[race]["median_uplift"]))
+            float(uplift_by_race[race]["median_uplift"])
             for race in races
         ],
     }

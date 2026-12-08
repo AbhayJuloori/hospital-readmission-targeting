@@ -21,7 +21,7 @@ Uplift modeling reframes the question: among all patients, who will *respond* to
 | **Risk model** | XGBoost baseline: who is likely to readmit? |
 | **Uplift model** | T-learner causal model: who *benefits* from intervention? |
 | **Decision layer** | Gray Zone tiering (AUTO-ENROLL / REVIEW / STANDARD) under a fixed budget |
-| **Survival analysis** | Cox PH model: when is readmission most likely? |
+| **Survival analysis** | Cox PH model ranking readmission timing (the data has only <30 days, >30 days or none) |
 | **Fairness audit** | Enrollment rates and uplift distributions by race, flagging disparities |
 | **Dashboard** | Interactive Next.js app backed by a live FastAPI model server |
 
@@ -122,9 +122,9 @@ Deploy           Vercel (frontend) + Render (API)
 
 ## Running Locally
 
-**Backend**
+**Backend** (Python 3.11 or later)
 ```bash
-pip install -r requirements.txt
+pip install -r requirements.txt pytest
 uvicorn api.main:app --port 8000 --reload
 ```
 
@@ -174,6 +174,8 @@ unzip /tmp/diabetes.zip -d data/raw/
 - Treatment assignment (home-health discharge) is observational; propensity trimming reduces but does not eliminate confounding
 - No clinical notes, lab values, or social determinants, so the AUC ceiling is ~0.70 for tabular features alone
 - Demo patients are synthetic profiles; do not use for clinical decisions
+- The dataset has no readmission dates, only `<30`, `>30` and `NO`. The Cox model uses stand-in durations of 15, 45 and 90 days for those three outcomes, so its c-index measures how well it orders the three categories, not exact timing.
+- The fairness audit and `/budget` score all 73,136 encounters, including those the uplift model trained on, so their uplift figures are in-sample. The propensity model in `src/train_uplift.py` is also fit before the patient split; the held-out Qini numbers above use patient-split outcome models.
 
 ---
 
