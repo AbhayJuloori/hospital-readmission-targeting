@@ -34,12 +34,15 @@ def main(seed: int = 42) -> dict:
     X, y, treatment = get_model_arrays(df)
     patients = engineer_features(df)["patient_nbr"].loc[X.index]
 
-    X_t, t_t, y_t, _ = trim_propensity(X, treatment, y)
-    groups = patients.loc[X_t.index]
+    # Split by patient first, then fit the propensity model on training patients only and trim
+    # both sides with it, so held-out patients influence neither the outcome nor propensity models.
     train_idx, test_idx = next(
-        GroupShuffleSplit(n_splits=1, test_size=0.3, random_state=seed).split(X_t, y_t, groups)
+        GroupShuffleSplit(n_splits=1, test_size=0.3, random_state=seed).split(X, y, patients)
     )
-    tr, te = X_t.index[train_idx], X_t.index[test_idx]
+    X_t, t_t, y_t, _ = trim_propensity(X, treatment, y, fit_index=X.index[train_idx])
+    groups = patients.loc[X_t.index]
+    tr = X.index[train_idx].intersection(X_t.index)
+    te = X.index[test_idx].intersection(X_t.index)
 
     model_treated, model_control = train_t_learner(X_t.loc[tr], y_t.loc[tr], t_t.loc[tr])
     test_uplift = predict_uplift_t_learner(model_treated, model_control, X_t.loc[te])

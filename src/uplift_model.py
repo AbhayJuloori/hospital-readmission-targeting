@@ -73,8 +73,12 @@ def trim_propensity(
     y: pd.Series,
     lo: float = 0.05,
     hi: float = 0.95,
+    fit_index: pd.Index | None = None,
 ) -> tuple[pd.DataFrame, pd.Series, pd.Series, pd.Series]:
     """Trim rows outside the requested propensity-score support range.
+
+    `fit_index`: rows the propensity model is fit on (the training patients). Scores and trimming
+    then apply to every row, so held-out patients' treatment labels never shape the model.
 
     Propensity is estimated on pre-treatment covariates only (discharge_disposition_id
     columns are excluded to avoid trivial perfect separation since treatment IS
@@ -84,7 +88,8 @@ def trim_propensity(
     propensity_cols = [c for c in X.columns if not c.startswith("discharge_disposition_id")]
     X_propensity = X[propensity_cols]
 
-    propensity_model = train_propensity(X_propensity, treatment)
+    fit = X_propensity.index if fit_index is None else fit_index
+    propensity_model = train_propensity(X_propensity.loc[fit], treatment.loc[fit])
     propensity_scores = pd.Series(
         propensity_model.predict_proba(X_propensity)[:, 1],
         index=X.index,

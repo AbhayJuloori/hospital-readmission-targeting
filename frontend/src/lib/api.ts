@@ -10,7 +10,6 @@ export type PredictionResponse = {
 export type QiniApiResponse = {
   fractions: number[]
   qini: number[]
-  risk_targeting: number[]
   random: number[]
   auuc: number
 }

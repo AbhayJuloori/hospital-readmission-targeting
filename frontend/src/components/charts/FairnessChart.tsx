@@ -44,7 +44,7 @@ function SimpleTooltip({ active, payload, label }: { active?: boolean; payload?:
   return (
     <div className="rounded-xl border border-surface-border bg-white p-3 text-sm shadow-card">
       <p className="font-semibold text-ink">{label}</p>
-      <p className="text-ink-muted">{Math.round((payload[0].value ?? 0) * 100)}%</p>
+      <p className="text-ink-muted">{((payload[0].value ?? 0) * 100).toFixed(1)}%</p>
     </div>
   )
 }

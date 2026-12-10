@@ -1,16 +1,16 @@
 {
-  "n_trimmed": 57927,
-  "n_train": 40649,
-  "n_test": 17278,
-  "test_treated": 3814,
-  "auuc": -0.015032265744957755,
-  "qini_coefficient": 0.0014151170250290453,
+  "n_trimmed": 57568,
+  "n_train": 40363,
+  "n_test": 17205,
+  "test_treated": 3898,
+  "auuc": -0.004805858446194325,
+  "qini_coefficient": 0.009512672062540414,
   "qini_coefficient_ci95": [
-    -0.003112681685337379,
-    0.005427913304624524
+    0.00570041573511818,
+    0.013605808992951872
   ],
-  "prevented_per_treated_if_all_targeted": -0.0328947655399736,
-  "mean_uplift_all": -0.017542527988553047,
-  "share_auto_enroll": 0.013499749684948298,
-  "share_review": 0.07944481847842975
+  "prevented_per_treated_if_all_targeted": -0.028637061017469476,
+  "mean_uplift_all": -0.01567818783223629,
+  "share_auto_enroll": 0.01196845469705392,
+  "share_review": 0.07603182323513062
 }

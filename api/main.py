@@ -293,8 +293,8 @@ def qini() -> dict[str, Any]:
     return {
         "fractions": fractions,
         "qini": qini_values,
-        "risk_targeting": [float(value) * 0.60 for value in qini_values],
-        "random": fractions,
+        # random targeting gains linearly from 0 to the all-treated value (same units as qini)
+        "random": [fraction * qini_values[-1] for fraction in fractions],
         "auuc": float(qini_data["auuc"]),
     }
 
