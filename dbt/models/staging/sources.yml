@@ -1,0 +1,10 @@
+version: 2
+
+sources:
+  - name: raw
+    # scripts/warehouse.py load writes the CSV here as text, one column per file column plus
+    # _source_row (file order), so every type decision happens in dbt
+    schema: "{{ 'RAW' if target.type == 'snowflake' else 'raw' }}"
+    tables:
+      - name: diabetic_encounters
+        description: UCI Diabetes 130-US Hospitals encounters (1999-2008), loaded verbatim as text.

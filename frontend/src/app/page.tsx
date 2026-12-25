@@ -110,9 +110,9 @@ function Hero() {
 
         <div className="mx-auto mt-12 grid max-w-5xl grid-cols-3 gap-4">
           {[
-            ['1 in 5', 'Medicare patients readmitted within 30 days'],
-            ['$15,000+', 'Average HRRP penalty per readmission'],
-            ['2-3x', 'More effective than risk-only targeting'],
+            ['73,136', 'Encounters in the routine vs. home-health cohort'],
+            ['12.7% vs 9.3%', '30-day readmission: home health vs. routine home'],
+            ['0.002–0.010', 'Held-out Qini across 6 patient splits: a small ranking signal'],
           ].map(([value, label], index) => (
             <motion.div
               key={value}
@@ -228,7 +228,7 @@ const steps: Array<{ title: string; subtitle: string; description: string; techD
     title: 'The Data',
     subtitle: '101,766 real hospital encounters',
     description: 'We start with a publicly available dataset covering diabetes patients admitted to 130 U.S. hospitals between 1999 and 2008. Each record captures who the patient is, what happened during their stay, what medications they received, and — critically — whether they came back within 30 days. That last column is what we\'re trying to predict and prevent. The dataset has 50+ features per patient: age, race, prior visits, lab results, insulin changes, discharge destination, and more.',
-    techDetail: 'UCI Diabetes 130-US dataset (n=101,766). Binary target: readmitted == "<30". Missing weight (99%) and payer_code (40%) columns dropped. ICD-9 codes grouped via CCS categories.',
+    techDetail: 'UCI Diabetes 130-US dataset (n=101,766). Binary target: readmitted == "<30". Weight (97% missing) dropped; payer code kept for the payer tables. ICD-9 codes grouped into CCS-style categories.',
     metric: '101,766 patients · 50+ features · 130 hospitals',
     icon: Database,
   },
@@ -236,31 +236,31 @@ const steps: Array<{ title: string; subtitle: string; description: string; techD
     title: 'Predicting Who Comes Back',
     subtitle: 'The risk model — step one of two',
     description: 'First, we build a risk model: an algorithm that learns from historical data to predict which patients are most likely to be readmitted within 30 days. Think of it like a weather forecast — we\'re not certain, but we can make a well-informed probabilistic prediction. This is what most hospitals do today: call the highest-risk patients first. But there\'s a problem — the sickest patients often can\'t benefit from a phone call or nurse visit. They\'ll be back regardless. We compute this baseline so we can prove we do better.',
-    techDetail: 'XGBoost classifier with isotonic calibration (sklearn CalibratedClassifierCV). Stratified 5-fold cross-validation. AUC 0.72, Brier score 0.18.',
-    metric: 'AUC: 0.72 · Brier: 0.18',
+    techDetail: 'XGBoost classifier, 80/20 split by patient (no patient on both sides). Held-out AUC 0.679, Brier 0.084, precision at top 10% 0.254.',
+    metric: 'AUC: 0.679 · Brier: 0.084 (held-out patients)',
     icon: BrainCircuit,
   },
   {
     title: 'Defining the Intervention',
     subtitle: 'What does "treatment" mean in this dataset?',
     description: 'Here\'s the honest challenge: this dataset wasn\'t collected for a randomized trial. There\'s no clean "did this patient receive the intervention?" column. We use a proxy: patients discharged to home health services (nursing visits, care coordination, follow-up calls) vs. patients sent straight home with no follow-up. This is an imperfect but clinically meaningful proxy — and we document it openly. Because sicker patients are more likely to receive home health, we use propensity score modeling to correct for this selection bias before measuring the true effect.',
-    techDetail: 'Treatment = discharge_disposition_id ∈ {6} (home health). Control = id ∈ {1} (routine home). Logistic regression propensity model on confounders. Propensity trimmed to [0.10, 0.90] to enforce overlap.',
-    metric: 'Home Health: 18% of patients · Propensity corrected',
+    techDetail: 'Treatment = discharge_disposition_id ∈ {6} (home health). Control = id ∈ {1} (routine home). Logistic regression propensity model on pre-discharge covariates, fit on training patients only. Propensity trimmed to [0.05, 0.95] to enforce overlap.',
+    metric: 'Home Health: 17.6% of the cohort · Propensity trimmed',
     icon: Home,
   },
   {
     title: 'Measuring Who Actually Responds',
     subtitle: 'Uplift modeling — the core innovation',
     description: 'This is the key step that separates CareTarget from traditional risk tools. Instead of asking "who is at risk?", we ask "for whom does the intervention actually help?" We train two separate outcome models — one for patients who received home health, one for those who didn\'t — and compare their predicted readmission rates. The difference is the uplift: how much the intervention is expected to move the needle for that specific patient. A patient can be high-risk AND low-uplift (they\'ll readmit regardless). A patient can be low-risk AND high-uplift (they respond strongly but would be skipped by risk-only targeting). Those "hidden responders" are the opportunity.',
-    techDetail: 'T-learner meta-learner (two independent XGBoost models). Causal Forest (econml.dml.CausalForestDML) as second estimator. Evaluation: Qini coefficient, AUUC, uplift@K=10%.',
-    metric: '2× uplift@10% vs. risk targeting · Qini coefficient: 0.31',
+    techDetail: 'T-learner meta-learner (two independent XGBoost models). Evaluation on held-out patients: Qini coefficient with a patient-level bootstrap CI, repeated over 6 patient splits.',
+    metric: 'Qini 0.002–0.010 across 6 splits · observational, not causal',
     icon: TrendingUp,
   },
   {
     title: 'The Enrollment Decision',
     subtitle: 'Budget-constrained targeting with a human review layer',
     description: 'Once we have uplift scores for every patient, we rank them and enroll from the top down — but with a twist inspired by industrial quality control. Instead of a binary enrolled/not-enrolled split, we create three tiers. The top tier (uplift > 15%) is auto-enrolled without friction — the model is confident. The middle tier (5–15%) goes to a care manager for a brief human review before routing. The bottom tier (< 5%) receives standard discharge. This keeps clinical judgment in the loop exactly where uncertainty is highest, and removes it where the model is most confident. The budget slider lets hospital ops teams dial in how many slots are available and see the dollar impact in real time.',
-    techDetail: 'Tiering thresholds: auto_enroll=0.15, review=0.05 (tunable). Budget constraint: argmax uplift within N slots. HRRP penalty estimate: $15,000 per excess readmission (CMS average).',
+    techDetail: 'Tiering thresholds: auto_enroll=0.15, review=0.05 (tunable). Budget constraint: argmax uplift within N slots. Dollar impact uses an assumed $15,000 per avoided readmission (an input, not a measured figure).',
     metric: 'Auto-Enroll · Care-Manager Review · Standard Discharge',
     icon: SlidersHorizontal,
   },
@@ -314,9 +314,9 @@ function Methodology() {
           <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
             <div>
               <p className="section-label mb-2">QINI CURVE</p>
-              <h3 className="text-2xl font-extrabold text-ink">Uplift finds more preventable readmissions per slot</h3>
+              <h3 className="text-2xl font-extrabold text-ink">Targeting in uplift order: held-out Qini curve</h3>
             </div>
-            <p className="max-w-md text-sm text-ink-muted">At a 10% intervention budget, uplift targeting captures roughly twice the preventable impact of risk-only targeting.</p>
+            <p className="max-w-md text-sm text-ink-muted">Targeting the top 10% by uplift prevents about 5 readmissions per 1,000 patients, where random targeting of the same share is associated with about 3 more. Past half the cohort the curve turns negative: sicker patients get home health, the confounding noted in the README.</p>
           </div>
           <QiniChart />
         </FadeIn>

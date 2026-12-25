@@ -2,7 +2,7 @@
 
 from pathlib import Path
 import pickle
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pandas as pd
 from lifelines import CoxPHFitter
@@ -10,6 +10,9 @@ from lifelines.utils import concordance_index
 from sklearn.model_selection import GroupShuffleSplit
 
 from src.preprocessing import FEATURE_COLS, clean, engineer_features, load_raw
+
+if TYPE_CHECKING:
+    from sksurv.ensemble import RandomSurvivalForest
 
 
 MODEL_PATH = Path(__file__).resolve().parents[1] / "api" / "models" / "survival_cox.pkl"

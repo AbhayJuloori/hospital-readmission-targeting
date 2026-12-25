@@ -1,0 +1,5 @@
+step,rule,rows_after,rows_removed
+1,raw encounters,101766,0
+2,first row per encounter_id,101766,0
+3,drop deaths and hospice discharges,99343,2423
+4,keep discharges home or home with home health,73136,26207

@@ -65,15 +65,16 @@ export function simulateScores(patients: Patient[]): Patient[] {
   })
 }
 
+// Measured on held-out patients of the default split (api/models/qini_data.pkl, src.train_uplift):
+// cumulative readmissions prevented per patient, by share of patients targeted in uplift order.
 export const QINI_DATA = {
-  fractions: [0, 0.05, 0.10, 0.15, 0.20, 0.30, 0.50, 1.0],
-  uplift:    [0, 0.18, 0.32, 0.42, 0.50, 0.62, 0.78, 1.0],
-  risk:      [0, 0.08, 0.16, 0.24, 0.31, 0.44, 0.66, 1.0],
-  random:    [0, 0.05, 0.10, 0.15, 0.20, 0.30, 0.50, 1.0],
+  fractions: [0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0],
+  uplift: [0, 0.00116, 0.005, 0.00455, 0.00266, 0.00271, 0.00272, -0.00006, -0.00316, -0.00829, -0.01452, -0.01901, -0.02864],
 }
 
+// AUTO-ENROLL rate and median predicted uplift by race (api/models/fairness_report.pkl, src.fairness).
 export const FAIRNESS_DATA = {
-  races: ['Caucasian', 'African American', 'Hispanic', 'Asian', 'Other'],
-  enrollmentRates: [0.38, 0.29, 0.33, 0.25, 0.31],
-  medianUplift: [0.12, 0.09, 0.11, 0.07, 0.10],
+  races: ['African American', 'Asian', 'Caucasian', 'Hispanic', 'Other', 'Unknown'],
+  enrollmentRates: [0.0119, 0.022, 0.0101, 0.0081, 0.0228, 0.0036],
+  medianUplift: [-0.019, -0.0211, -0.019, -0.0198, -0.0241, -0.0149],
 }
